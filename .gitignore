@@ -65,6 +65,9 @@ screenshots/
 # local graphify knowledge-graph output (never commit)
 **/graphify-out/
 
+# Local issue tracker (docs/agents/issue-tracker.md)
+/.scratch/
+
 # Local scratch scripts
 /.verify*.mjs
 /.shot*.mjs
