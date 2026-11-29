@@ -23,6 +23,7 @@ type PersonQuery = {
     id: string;
     consentWhatsapp?: boolean | null;
     firstContactedAt?: string | null;
+    createdAt?: string | null;
     preferredLanguage?: string | null;
     whatsappNumber?: { primaryPhoneNumber?: string | null } | null;
   } | null;
@@ -100,6 +101,7 @@ export const sendWhatsAppMessage = async ({
       preferredLanguage: true,
       whatsappNumber: { primaryPhoneNumber: true },
       firstContactedAt: true,
+      createdAt: true,
     },
   })) as PersonQuery;
 
@@ -164,9 +166,28 @@ export const sendWhatsAppMessage = async ({
     const sentAtIso = now().toISOString();
 
     if (!person.firstContactedAt) {
+      const responseMinutes = person.createdAt
+        ? Math.max(
+            0,
+            Math.round(
+              (new Date(sentAtIso).getTime() -
+                new Date(person.createdAt).getTime()) /
+                60000,
+            ),
+          )
+        : undefined;
+
       await client.mutation({
         updatePerson: {
-          __args: { id: patientId, data: { firstContactedAt: sentAtIso } },
+          __args: {
+            id: patientId,
+            data: {
+              firstContactedAt: sentAtIso,
+              ...(responseMinutes === undefined
+                ? {}
+                : { enquiryResponseMinutes: responseMinutes }),
+            },
+          },
           id: true,
         },
       });
