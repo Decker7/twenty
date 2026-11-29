@@ -46,7 +46,7 @@ const fetchDueAppointments = async ({
       __args: {
         filter: {
           status: { in: ['BOOKED', 'CONFIRMED'] },
-          startsAt: getReminderWindow({ now, hoursAhead }),
+          startsAt: { lte: getReminderWindow({ now, hoursAhead }).lte },
         },
         first: 100,
       },
@@ -62,9 +62,14 @@ const fetchDueAppointments = async ({
     },
   })) as AppointmentsQuery;
 
+  const nowIso = now.toISOString();
+
   return (result.appointments?.edges ?? [])
     .map(({ node }) => node)
-    .filter((node) => !node[reminderField] && node.patientId);
+    .filter(
+      (node) =>
+        !node[reminderField] && node.patientId && node.startsAt >= nowIso,
+    );
 };
 
 export const sendDueReminders = async ({
