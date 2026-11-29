@@ -41,7 +41,9 @@ const handler = async (
   });
 
   const candidates: PhoneDuplicateCandidate[] =
-    people?.edges?.map(({ node }) => ({ id: node.id })) ?? [];
+    people?.edges?.map(({ node }: { node: { id: string } }) => ({
+        id: node.id,
+      })) ?? [];
   const match = findDuplicatePhoneMatch({ candidates, personId });
 
   if (!match) {
