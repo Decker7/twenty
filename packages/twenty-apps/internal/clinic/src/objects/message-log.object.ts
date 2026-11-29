@@ -84,6 +84,13 @@ export default defineObject({
           position: 2,
           color: 'orange',
         },
+        {
+          id: '595f3a7c-e015-44ba-beaa-217afb8cddb2',
+          value: 'INBOUND_REPLY',
+          label: 'Inbound reply',
+          position: 3,
+          color: 'gray',
+        },
       ],
     },
     {
@@ -129,6 +136,13 @@ export default defineObject({
           label: 'Skipped',
           position: 3,
           color: 'orange',
+        },
+        {
+          id: 'eaff0dd3-f371-4c5d-882a-576c7707555f',
+          value: 'RECEIVED',
+          label: 'Received',
+          position: 4,
+          color: 'blue',
         },
       ],
     },
