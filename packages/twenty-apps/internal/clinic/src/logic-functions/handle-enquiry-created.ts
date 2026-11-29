@@ -1,0 +1,84 @@
+import {
+  defineLogicFunction,
+  type ObjectRecordCreateEvent,
+} from 'twenty-sdk/define';
+import { type DatabaseEventPayload } from 'twenty-sdk/logic-function';
+import { CoreApiClient } from 'twenty-client-sdk/core';
+
+import { enquiryResponseDue } from 'src/utils/enquiry.util';
+import { type MessageClient } from 'src/utils/send-whatsapp-message.util';
+
+export const HANDLE_ENQUIRY_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER =
+  'abb0e59f-a363-420d-9140-9d84fa848ed3';
+
+type PersonCreate = {
+  id?: string | null;
+  lifecycleStage?: string | null;
+  enquiryBranchId?: string | null;
+  name?: { firstName?: string | null; lastName?: string | null } | null;
+};
+
+type MembershipLookup = {
+  branchMemberships?: {
+    edges?: { node: { staffMemberId?: string | null } }[];
+  };
+};
+
+const handler = async (
+  event: DatabaseEventPayload<ObjectRecordCreateEvent<PersonCreate>>,
+): Promise<void> => {
+  const after = event.properties.after;
+
+  if (after.lifecycleStage !== 'ENQUIRY') {
+    return;
+  }
+
+  const client = new CoreApiClient() as unknown as MessageClient;
+  const personId = after.id ?? event.recordId;
+  const assigneeId = after.enquiryBranchId
+    ? ((
+        (await client.query({
+          branchMemberships: {
+            __args: {
+              filter: {
+                branchId: { eq: after.enquiryBranchId },
+                assignmentRole: { eq: 'FRONT_DESK' },
+                isActive: { eq: true },
+              },
+              first: 1,
+            },
+            edges: { node: { staffMemberId: true } },
+          },
+        })) as MembershipLookup
+      ).branchMemberships?.edges?.[0]?.node.staffMemberId ?? undefined)
+    : undefined;
+
+  const name = [after.name?.firstName, after.name?.lastName]
+    .filter(Boolean)
+    .join(' ');
+
+  await client.mutation({
+    createTask: {
+      __args: {
+        data: {
+          title: `Respond to enquiry: ${name || personId || 'new enquiry'}`,
+          dueAt: enquiryResponseDue(new Date().toISOString()),
+          ...(assigneeId ? { assigneeId } : {}),
+        },
+      },
+      id: true,
+    },
+  });
+};
+
+export default defineLogicFunction({
+  universalIdentifier: HANDLE_ENQUIRY_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER,
+  name: 'handle-enquiry-created',
+  description:
+    'Opens a one-hour response task for the enquiry branch front desk when an enquiry is created.',
+  timeoutSeconds: 30,
+  databaseEventTriggerSettings: {
+    eventName: 'person.created',
+  },
+  handler,
+});
