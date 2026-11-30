@@ -7,6 +7,7 @@ import { CoreApiClient } from 'twenty-client-sdk/core';
 
 import { type AppointmentStatus } from 'src/objects/appointment.object';
 import { buildAccessGrant } from 'src/utils/access-grant.util';
+import { buildNextRecurrence } from 'src/utils/recurrence.util';
 import { shouldRecordVisit } from 'src/utils/should-record-visit.util';
 
 export const RECORD_VISIT_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER =
@@ -94,6 +95,78 @@ const handler = async (
       id: true,
     },
   });
+
+  const freshLookup = (await client.query({
+    appointments: {
+      __args: { filter: { id: { eq: appointmentId } }, first: 1 },
+      edges: {
+        node: {
+          recurrenceIntervalDays: true,
+          recurrenceGroupId: true,
+        },
+      },
+    },
+  })) as {
+    appointments?: {
+      edges?: {
+        node: {
+          recurrenceIntervalDays?: number | null;
+          recurrenceGroupId?: string | null;
+        };
+      }[];
+    };
+  };
+
+  const recurrence = freshLookup.appointments?.edges?.[0]?.node;
+
+  if (recurrence?.recurrenceIntervalDays) {
+    const next = buildNextRecurrence({
+      appointment: {
+        id: appointmentId,
+        startsAt: visitedAt,
+        recurrenceIntervalDays: recurrence.recurrenceIntervalDays,
+        recurrenceGroupId: recurrence.recurrenceGroupId,
+      },
+    });
+
+    if (next) {
+      const existingSeries = (await client.query({
+        appointments: {
+          __args: {
+            filter: { recurrenceGroupId: { eq: next.recurrenceGroupId } },
+            first: 20,
+          },
+          edges: { node: { startsAt: true } },
+        },
+      })) as {
+        appointments?: { edges?: { node: { startsAt: string } }[] };
+      };
+
+      const alreadyScheduled = (existingSeries.appointments?.edges ?? []).some(
+        ({ node }) => node.startsAt >= next.startsAt,
+      );
+
+      if (!alreadyScheduled) {
+        await client.mutation({
+          createAppointment: {
+            __args: {
+              data: {
+                patientId: after.patientId,
+                branchId: after.branchId,
+                practitionerId: after.practitionerId,
+                serviceTypeId: after.serviceTypeId,
+                startsAt: next.startsAt,
+                status: 'BOOKED',
+                recurrenceIntervalDays: next.recurrenceIntervalDays,
+                recurrenceGroupId: next.recurrenceGroupId,
+              },
+            },
+            id: true,
+          },
+        });
+      }
+    }
+  }
 
   const accessQuery = (await client.query({
     patientBranchAccesses: {

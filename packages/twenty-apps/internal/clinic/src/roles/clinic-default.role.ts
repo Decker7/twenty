@@ -11,7 +11,7 @@ export default defineApplicationRole({
     canReadAllRecords: true,
     canCreateAllRecords: true,
     canUpdateAllRecords: true,
-    canSoftDeleteAllRecords: false,
+    canSoftDeleteAllRecords: true,
     canDestroyAllRecords: false,
   },
 });
