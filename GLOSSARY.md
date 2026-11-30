@@ -40,6 +40,14 @@ _Avoid_: Reactivation, re-engagement, win-back
 A **Patient** with no **Visit** inside the clinic's recall window.
 _Avoid_: Inactive, dormant, churned
 
+**Service type**:
+A kind of appointment (dental hygiene, GP consultation, aesthetics) that carries its own recall window, falling back to the branch window.
+_Avoid_: Appointment type, visit type, category
+
+**Waitlist entry**:
+A patient's request for an earlier or alternative slot at a branch, tracked until they are offered one, booked, or they cancel.
+_Avoid_: Queue item, backlog, standby
+
 **Practice-management system (PMS)**:
 The external system that owns clinical notes, treatment records, and billing. The CRM integrates with it and never duplicates its clinical content.
 _Avoid_: Clinic software, EMR, EHR
