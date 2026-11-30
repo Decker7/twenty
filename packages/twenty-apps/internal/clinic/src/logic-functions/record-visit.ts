@@ -6,6 +6,7 @@ import { type DatabaseEventPayload } from 'twenty-sdk/logic-function';
 import { CoreApiClient } from 'twenty-client-sdk/core';
 
 import { type AppointmentStatus } from 'src/objects/appointment.object';
+import { buildAccessGrant } from 'src/utils/access-grant.util';
 import { shouldRecordVisit } from 'src/utils/should-record-visit.util';
 
 export const RECORD_VISIT_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER =
@@ -113,9 +114,9 @@ const handler = async (
     createPatientBranchAccess: {
       __args: {
         data: {
-          firstVisitAt: visitedAt,
           patientId: after.patientId,
           branchId: after.branchId,
+          ...buildAccessGrant({ at: visitedAt, reason: 'VISIT' }),
         },
       },
       id: true,

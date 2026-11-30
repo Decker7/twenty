@@ -7,8 +7,11 @@ export default defineApplicationRole({
   universalIdentifier: CLINIC_DEFAULT_ROLE_UNIVERSAL_IDENTIFIER,
   label: 'Clinic app role',
   description: 'Role the Clinic app operations run as',
-  canReadAllObjectRecords: true,
-  canUpdateAllObjectRecords: true,
-  canSoftDeleteAllObjectRecords: false,
-  canDestroyAllObjectRecords: false,
+  recordsPermissions: {
+    canReadAllRecords: true,
+    canCreateAllRecords: true,
+    canUpdateAllRecords: true,
+    canSoftDeleteAllRecords: false,
+    canDestroyAllRecords: false,
+  },
 });

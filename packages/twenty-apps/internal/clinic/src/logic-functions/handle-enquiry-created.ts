@@ -5,6 +5,7 @@ import {
 import { type DatabaseEventPayload } from 'twenty-sdk/logic-function';
 import { CoreApiClient } from 'twenty-client-sdk/core';
 
+import { buildAccessGrant } from 'src/utils/access-grant.util';
 import { enquiryResponseDue } from 'src/utils/enquiry.util';
 import { type MessageClient } from 'src/utils/send-whatsapp-message.util';
 
@@ -22,6 +23,10 @@ type MembershipLookup = {
   branchMemberships?: {
     edges?: { node: { staffMemberId?: string | null } }[];
   };
+};
+
+type AccessLookup = {
+  patientBranchAccesses?: { edges?: { node: { id: string } }[] };
 };
 
 const handler = async (
@@ -56,6 +61,39 @@ const handler = async (
   const name = [after.name?.firstName, after.name?.lastName]
     .filter(Boolean)
     .join(' ');
+
+  if (after.enquiryBranchId && personId) {
+    const existingAccess = (await client.query({
+      patientBranchAccesses: {
+        __args: {
+          filter: {
+            patientId: { eq: personId },
+            branchId: { eq: after.enquiryBranchId },
+          },
+          first: 1,
+        },
+        edges: { node: { id: true } },
+      },
+    })) as AccessLookup;
+
+    if ((existingAccess.patientBranchAccesses?.edges?.length ?? 0) === 0) {
+      await client.mutation({
+        createPatientBranchAccess: {
+          __args: {
+            data: {
+              patientId: personId,
+              branchId: after.enquiryBranchId,
+              ...buildAccessGrant({
+                at: new Date().toISOString(),
+                reason: 'ENQUIRY',
+              }),
+            },
+          },
+          id: true,
+        },
+      });
+    }
+  }
 
   await client.mutation({
     createTask: {
