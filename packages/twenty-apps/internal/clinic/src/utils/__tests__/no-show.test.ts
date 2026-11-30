@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { shouldHandleNoShow, shouldOpenRecall } from '../no-show.util';
+import { shouldFlagNoShowRisk, shouldHandleNoShow } from '../no-show.util';
 
 describe('shouldHandleNoShow', () => {
   it('handles a fresh no-show only', () => {
@@ -16,13 +16,10 @@ describe('shouldHandleNoShow', () => {
   });
 });
 
-describe('shouldOpenRecall', () => {
-  it('opens a recall at the second no-show', () => {
-    expect(shouldOpenRecall({ noShowCount: 2, openRecallCount: 0 })).toBe(true);
-    expect(shouldOpenRecall({ noShowCount: 2, openRecallCount: 1 })).toBe(false);
-  });
-
-  it('does not open a recall at the first no-show', () => {
-    expect(shouldOpenRecall({ noShowCount: 1, openRecallCount: 0 })).toBe(false);
+describe('shouldFlagNoShowRisk', () => {
+  it('flags risk at the second no-show, not the first', () => {
+    expect(shouldFlagNoShowRisk(1)).toBe(false);
+    expect(shouldFlagNoShowRisk(2)).toBe(true);
+    expect(shouldFlagNoShowRisk(3)).toBe(true);
   });
 });
