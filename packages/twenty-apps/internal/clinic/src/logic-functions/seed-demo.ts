@@ -25,6 +25,12 @@ const SERVICE_TYPES = [
   { name: 'Aesthetics', recallWindowMonths: 3 },
 ];
 
+const DOCUMENT_TEMPLATES = [
+  { name: 'Appointment confirmation', documentType: 'CONFIRMATION' },
+  { name: 'Referral letter', documentType: 'REFERRAL' },
+  { name: 'Treatment consent', documentType: 'CONSENT' },
+];
+
 const PRACTITIONERS = [
   { firstName: 'Lim', lastName: 'Wei', specialties: ['GENERAL_MEDICINE'] },
   { firstName: 'Nadia', lastName: 'Osman', specialties: ['DENTISTRY'] },
@@ -33,7 +39,12 @@ const PRACTITIONERS = [
 
 const handler = async () => {
   const client = new CoreApiClient() as unknown as MessageClient;
-  const created = { branches: 0, practitioners: 0, serviceTypes: 0 };
+  const created = {
+    branches: 0,
+    practitioners: 0,
+    serviceTypes: 0,
+    documentTemplates: 0,
+  };
 
   const branchLookup = (await client.query({
     branches: { __args: { first: 50 }, edges: { node: { id: true, code: true } } },
@@ -109,6 +120,23 @@ const handler = async () => {
       });
 
       created.serviceTypes += 1;
+    }
+  }
+
+  const templateLookup = (await client.query({
+    documentTemplates: { __args: { first: 1 }, edges: { node: { id: true } } },
+  })) as { documentTemplates?: { edges?: { node: { id: string } }[] } };
+
+  if ((templateLookup.documentTemplates?.edges?.length ?? 0) === 0) {
+    for (const template of DOCUMENT_TEMPLATES) {
+      await client.mutation({
+        createDocumentTemplate: {
+          __args: { data: { ...template } },
+          id: true,
+        },
+      });
+
+      created.documentTemplates += 1;
     }
   }
 
