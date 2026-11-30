@@ -123,21 +123,26 @@ const handler = async () => {
     }
   }
 
-  const templateLookup = (await client.query({
-    documentTemplates: { __args: { first: 1 }, edges: { node: { id: true } } },
-  })) as { documentTemplates?: { edges?: { node: { id: string } }[] } };
+  for (const template of DOCUMENT_TEMPLATES) {
+    const existingTemplate = (await client.query({
+      documentTemplates: {
+        __args: { filter: { name: { eq: template.name } }, first: 1 },
+        edges: { node: { id: true } },
+      },
+    })) as { documentTemplates?: { edges?: { node: { id: string } }[] } };
 
-  if ((templateLookup.documentTemplates?.edges?.length ?? 0) === 0) {
-    for (const template of DOCUMENT_TEMPLATES) {
-      await client.mutation({
-        createDocumentTemplate: {
-          __args: { data: { ...template } },
-          id: true,
-        },
-      });
-
-      created.documentTemplates += 1;
+    if ((existingTemplate.documentTemplates?.edges?.length ?? 0) > 0) {
+      continue;
     }
+
+    await client.mutation({
+      createDocumentTemplate: {
+        __args: { data: { ...template } },
+        id: true,
+      },
+    });
+
+    created.documentTemplates += 1;
   }
 
   return { created };
