@@ -19,6 +19,12 @@ const BRANCHES = [
   { name: 'Damansara', code: 'DMS', recallWindowMonths: 6 },
 ];
 
+const SERVICE_TYPES = [
+  { name: 'GP consultation', recallWindowMonths: 12 },
+  { name: 'Dental hygiene', recallWindowMonths: 6 },
+  { name: 'Aesthetics', recallWindowMonths: 3 },
+];
+
 const PRACTITIONERS = [
   { firstName: 'Lim', lastName: 'Wei', specialties: ['GENERAL_MEDICINE'] },
   { firstName: 'Nadia', lastName: 'Osman', specialties: ['DENTISTRY'] },
@@ -27,7 +33,7 @@ const PRACTITIONERS = [
 
 const handler = async () => {
   const client = new CoreApiClient() as unknown as MessageClient;
-  const created = { branches: 0, practitioners: 0 };
+  const created = { branches: 0, practitioners: 0, serviceTypes: 0 };
 
   const branchLookup = (await client.query({
     branches: { __args: { first: 50 }, edges: { node: { id: true, code: true } } },
@@ -81,6 +87,28 @@ const handler = async () => {
       });
 
       created.practitioners += 1;
+    }
+  }
+
+  const serviceTypeLookup = (await client.query({
+    serviceTypes: { __args: { first: 1 }, edges: { node: { id: true } } },
+  })) as { serviceTypes?: { edges?: { node: { id: string } }[] } };
+
+  if ((serviceTypeLookup.serviceTypes?.edges?.length ?? 0) === 0) {
+    for (const serviceType of SERVICE_TYPES) {
+      await client.mutation({
+        createServiceType: {
+          __args: {
+            data: {
+              name: serviceType.name,
+              recallWindowMonths: serviceType.recallWindowMonths,
+            },
+          },
+          id: true,
+        },
+      });
+
+      created.serviceTypes += 1;
     }
   }
 

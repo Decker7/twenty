@@ -19,6 +19,7 @@ type AppointmentUpdate = {
   patientId?: string | null;
   branchId?: string | null;
   practitionerId?: string | null;
+  serviceTypeId?: string | null;
 };
 
 type ClinicClient = {
@@ -76,6 +77,7 @@ const handler = async (
           patientId: after.patientId,
           branchId: after.branchId,
           practitionerId: after.practitionerId,
+          serviceTypeId: after.serviceTypeId,
           appointmentId,
         },
       },

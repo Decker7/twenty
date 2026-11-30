@@ -2,6 +2,7 @@ import { defineLogicFunction, HTTPMethod } from 'twenty-sdk/define';
 import { CoreApiClient } from 'twenty-client-sdk/core';
 
 import { getLapseCutoff } from 'src/utils/lapse.util';
+import { resolveRecallWindowMonths } from 'src/utils/recall-window.util';
 import { type MessageClient } from 'src/utils/send-whatsapp-message.util';
 
 export const MARK_LAPSED_LOGIC_FUNCTION_UNIVERSAL_IDENTIFIER =
@@ -19,8 +20,41 @@ type AccessLookup = {
   };
 };
 
-type PatientLookup = {
-  people?: { edges?: { node: { id: string } }[] };
+type LatestVisitLookup = {
+  visits?: {
+    edges?: {
+      node: {
+        visitedAt?: string | null;
+        serviceType?: { recallWindowMonths?: number | null } | null;
+      };
+    }[];
+  };
+};
+
+const latestVisitForPatient = async ({
+  client,
+  patientId,
+}: {
+  client: MessageClient;
+  patientId: string;
+}) => {
+  const result = (await client.query({
+    visits: {
+      __args: {
+        filter: { patientId: { eq: patientId } },
+        orderBy: [{ visitedAt: 'DescNullsLast' }],
+        first: 1,
+      },
+      edges: {
+        node: {
+          visitedAt: true,
+          serviceType: { recallWindowMonths: true },
+        },
+      },
+    },
+  })) as LatestVisitLookup;
+
+  return result.visits?.edges?.[0]?.node;
 };
 
 const handler = async () => {
@@ -38,10 +72,7 @@ const handler = async () => {
 
   for (const branch of branchLookup.branches?.edges?.map(({ node }) => node) ??
     []) {
-    const cutoff = getLapseCutoff({
-      now,
-      months: branch.recallWindowMonths ?? 12,
-    });
+    const branchWindowMonths = branch.recallWindowMonths ?? 12;
 
     const accessLookup = (await client.query({
       patientBranchAccesses: {
@@ -64,16 +95,31 @@ const handler = async () => {
           filter: {
             id: { in: patientIds },
             lifecycleStage: { eq: 'ACTIVE' },
-            lastVisitAt: { lt: cutoff },
           },
           first: 200,
         },
-        edges: { node: { id: true } },
+        edges: { node: { id: true, lastVisitAt: true } },
       },
-    })) as PatientLookup;
+    })) as {
+      people?: { edges?: { node: { id: string; lastVisitAt?: string | null } }[] };
+    };
 
     for (const patient of patientLookup.people?.edges?.map(({ node }) => node) ??
       []) {
+      const latestVisit = await latestVisitForPatient({
+        client,
+        patientId: patient.id,
+      });
+      const windowMonths = resolveRecallWindowMonths({
+        serviceTypeMonths: latestVisit?.serviceType?.recallWindowMonths,
+        branchMonths: branchWindowMonths,
+      });
+      const cutoff = getLapseCutoff({ now, months: windowMonths });
+
+      if (!latestVisit?.visitedAt || latestVisit.visitedAt >= cutoff) {
+        continue;
+      }
+
       await client.mutation({
         updatePerson: {
           __args: { id: patient.id, data: { lifecycleStage: 'LAPSED' } },
