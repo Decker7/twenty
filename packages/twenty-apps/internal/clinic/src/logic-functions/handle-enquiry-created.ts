@@ -34,7 +34,7 @@ const handler = async (
 ): Promise<void> => {
   const after = event.properties.after;
 
-  if (after.lifecycleStage !== 'ENQUIRY') {
+  if (after.lifecycleStage !== 'ENQUIRY' || !after.enquiryBranchId) {
     return;
   }
 
@@ -63,6 +63,26 @@ const handler = async (
     .join(' ');
 
   if (after.enquiryBranchId && personId) {
+    const personLookup = (await client.query({
+      person: {
+        __args: { filter: { id: { eq: personId } } },
+        id: true,
+        acquiringBranchId: true,
+      },
+    })) as { person?: { acquiringBranchId?: string | null } | null };
+
+    if (!personLookup.person?.acquiringBranchId) {
+      await client.mutation({
+        updatePerson: {
+          __args: {
+            id: personId,
+            data: { acquiringBranchId: after.enquiryBranchId },
+          },
+          id: true,
+        },
+      });
+    }
+
     const existingAccess = (await client.query({
       patientBranchAccesses: {
         __args: {

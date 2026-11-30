@@ -32,6 +32,26 @@ const handler = async (
 
   const client = new CoreApiClient() as unknown as MessageClient;
 
+  const personLookup = (await client.query({
+    person: {
+      __args: { filter: { id: { eq: after.patientId } } },
+      id: true,
+      acquiringBranchId: true,
+    },
+  })) as { person?: { id: string; acquiringBranchId?: string | null } | null };
+
+  if (!personLookup.person?.acquiringBranchId) {
+    await client.mutation({
+      updatePerson: {
+        __args: {
+          id: after.patientId,
+          data: { acquiringBranchId: after.branchId },
+        },
+        id: true,
+      },
+    });
+  }
+
   const existing = (await client.query({
     patientBranchAccesses: {
       __args: {

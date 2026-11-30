@@ -22,6 +22,7 @@ type PersonQuery = {
   person?: {
     id: string;
     consentWhatsapp?: boolean | null;
+    marketingConsentWhatsapp?: boolean | null;
     firstContactedAt?: string | null;
     createdAt?: string | null;
     preferredLanguage?: string | null;
@@ -98,6 +99,7 @@ export const sendWhatsAppMessage = async ({
       __args: { filter: { id: { eq: patientId } } },
       id: true,
       consentWhatsapp: true,
+      marketingConsentWhatsapp: true,
       preferredLanguage: true,
       whatsappNumber: { primaryPhoneNumber: true },
       firstContactedAt: true,
@@ -125,11 +127,22 @@ export const sendWhatsAppMessage = async ({
     language: person.preferredLanguage ?? 'EN',
   };
 
-  if (!person.consentWhatsapp) {
+  const requiresMarketingConsent = template === 'RECALL';
+  const hasConsent = requiresMarketingConsent
+    ? person.marketingConsentWhatsapp
+    : person.consentWhatsapp;
+
+  if (!hasConsent) {
     await writeLog({
       client,
       logId: existingLog?.id,
-      data: { ...baseLog, status: 'SKIPPED', failureReason: 'No WhatsApp consent' },
+      data: {
+        ...baseLog,
+        status: 'SKIPPED',
+        failureReason: requiresMarketingConsent
+          ? 'No marketing consent'
+          : 'No WhatsApp consent',
+      },
     });
 
     return 'skipped_no_consent';

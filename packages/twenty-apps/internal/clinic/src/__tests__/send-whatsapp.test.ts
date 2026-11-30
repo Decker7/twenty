@@ -10,6 +10,7 @@ import { renderWhatsAppTemplate } from '../utils/whatsapp-templates.util';
 type FakePerson = {
   id: string;
   consentWhatsapp: boolean;
+  marketingConsentWhatsapp: boolean;
   preferredLanguage: string;
   whatsappNumber: { primaryPhoneNumber: string | null } | null;
 };
@@ -96,6 +97,7 @@ const createProvider = (fail = false) => {
 const consentingPerson: FakePerson = {
   id: 'person-1',
   consentWhatsapp: true,
+  marketingConsentWhatsapp: true,
   preferredLanguage: 'MS',
   whatsappNumber: { primaryPhoneNumber: '60123456789' },
 };
@@ -212,6 +214,43 @@ describe('sendWhatsAppMessage', () => {
     expect(retriedOutcome).toBe('sent');
     expect(logs).toHaveLength(1);
     expect(logs[0]).toMatchObject({ status: 'SENT' });
+  });
+});
+
+describe('sendWhatsAppMessage marketing consent', () => {
+  it('refuses a recall without marketing consent even when service consent is granted', async () => {
+    const { client } = createFakeClient({
+      person: { ...consentingPerson, marketingConsentWhatsapp: false },
+    });
+    const { provider, send } = createProvider();
+
+    const outcome = await sendWhatsAppMessage({
+      client,
+      provider,
+      patientId: 'person-1',
+      template: 'RECALL',
+      dedupeKey: 'recall-1',
+    });
+
+    expect(outcome).toBe('skipped_no_consent');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('still sends a service reminder with service consent alone', async () => {
+    const { client } = createFakeClient({
+      person: { ...consentingPerson, marketingConsentWhatsapp: false },
+    });
+    const { provider } = createProvider();
+
+    const outcome = await sendWhatsAppMessage({
+      client,
+      provider,
+      patientId: 'person-1',
+      template: 'REMINDER_24H',
+      dedupeKey: 'appointment-1:REMINDER_24H',
+    });
+
+    expect(outcome).toBe('sent');
   });
 });
 
